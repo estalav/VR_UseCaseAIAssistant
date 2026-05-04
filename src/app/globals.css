@@ -186,6 +186,28 @@ textarea {
   justify-content: flex-end;
 }
 
+.mode-toggle {
+  display: inline-flex;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: rgba(20, 33, 58, 0.07);
+  border: 1px solid rgba(20, 33, 58, 0.08);
+}
+
+.mode-button {
+  min-height: 38px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  color: rgba(20, 33, 58, 0.72);
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.mode-button.active {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--foreground);
+  box-shadow: 0 6px 16px rgba(20, 33, 58, 0.08);
+}
+
 .chip,
 .score-pill,
 .match-score {
@@ -210,6 +232,7 @@ textarea {
   width: min(100%, 310px);
   margin: 0 auto;
   border-radius: 999px;
+  overflow: hidden;
   background:
     radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.15) 30%, transparent 32%),
     radial-gradient(circle at center, rgba(24, 98, 255, 0.85), rgba(20, 33, 58, 0.95));
@@ -230,6 +253,7 @@ textarea {
   inset: 22%;
   display: grid;
   place-items: center;
+  z-index: 2;
 }
 
 .avatar-face span:nth-child(1),
@@ -265,6 +289,74 @@ textarea {
 
 .avatar-core.speaking .avatar-face span:nth-child(3) {
   animation: speak 0.55s infinite ease-in-out;
+}
+
+.avatar-core.portrait {
+  background:
+    radial-gradient(circle at 18% 16%, rgba(255, 255, 255, 0.55), transparent 20%),
+    radial-gradient(circle at 80% 84%, rgba(20, 33, 58, 0.18), transparent 24%),
+    linear-gradient(180deg, rgba(14, 29, 57, 0.18), rgba(14, 29, 57, 0.04));
+}
+
+.avatar-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+  filter: saturate(1.03) contrast(1.03);
+}
+
+.avatar-mouth {
+  position: absolute;
+  aspect-ratio: 1.8 / 1;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.mouth-shadow,
+.mouth-lip,
+.mouth-core {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+}
+
+.mouth-shadow {
+  background: rgba(20, 33, 58, 0.18);
+  transform: translateY(10%) scale(1.08, 0.9);
+  filter: blur(10px);
+}
+
+.mouth-lip {
+  border: 2px solid rgba(94, 34, 46, 0.55);
+  background: linear-gradient(180deg, rgba(219, 129, 138, 0.3), rgba(122, 33, 43, 0.45));
+  box-shadow: inset 0 1px 0 rgba(255, 220, 225, 0.35);
+}
+
+.mouth-core {
+  inset: 24% 16%;
+  background: linear-gradient(180deg, rgba(36, 5, 10, 0.95), rgba(93, 18, 28, 0.92));
+  transform-origin: center;
+}
+
+.avatar-core.speaking .mouth-core {
+  animation: lipSync 220ms infinite ease-in-out alternate;
+}
+
+.avatar-core.speaking .mouth-lip {
+  animation: lipStretch 220ms infinite ease-in-out alternate;
+}
+
+.avatar-core.listening.portrait::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  z-index: 2;
 }
 
 .camera-frame {
@@ -312,6 +404,7 @@ textarea {
 
 .transcript-box,
 .status-box,
+.avatar-tuning,
 .insight-card,
 .match-card {
   border-radius: 24px;
@@ -321,8 +414,48 @@ textarea {
 
 .transcript-box,
 .status-box,
+.avatar-tuning,
 .insight-card {
   padding: 1rem;
+}
+
+.avatar-tuning {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.avatar-tuning label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.avatar-tuning span {
+  font-size: 0.9rem;
+}
+
+.avatar-tuning input[type="range"] {
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.panel-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.text-button {
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+.voice-indicator {
+  font-family: "SFMono-Regular", "IBM Plex Mono", monospace;
+  font-size: 0.76rem;
+  color: rgba(20, 33, 58, 0.62);
 }
 
 .status-box {
@@ -432,6 +565,24 @@ textarea {
   }
   50% {
     transform: scaleX(0.72) scaleY(1.45);
+  }
+}
+
+@keyframes lipSync {
+  0% {
+    transform: scaleY(0.45);
+  }
+  100% {
+    transform: scaleY(1.15);
+  }
+}
+
+@keyframes lipStretch {
+  0% {
+    transform: scale(0.96, 0.92);
+  }
+  100% {
+    transform: scale(1.02, 1.12);
   }
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { demoCatalog } from "@/lib/demo-catalog";
@@ -25,6 +26,10 @@ type SpeechRecognitionEventLike = {
 };
 
 type RecognitionCtor = new () => RecognitionInstance;
+type AvatarMode = "standard" | "portrait";
+type VoiceStyle = "female" | "male";
+
+const seniorAdvisorPortrait = "/senior-coinnovation-advisor.jpeg";
 
 declare global {
   interface Window {
@@ -163,6 +168,21 @@ const readAsDataUrl = (file: File) =>
     reader.readAsDataURL(file);
   });
 
+const femaleVoiceHints = ["samantha", "ava", "victoria", "karen", "allison", "serena", "female"];
+const maleVoiceHints = ["daniel", "alex", "jorge", "diego", "fred", "tom", "male"];
+
+const chooseVoice = (voices: SpeechSynthesisVoice[], style: VoiceStyle) => {
+  const hints = style === "female" ? femaleVoiceHints : maleVoiceHints;
+  const englishVoices = voices.filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+  const preferredPool = englishVoices.length > 0 ? englishVoices : voices;
+
+  return (
+    preferredPool.find((voice) => hints.some((hint) => voice.name.toLowerCase().includes(hint))) ??
+    preferredPool[0] ??
+    null
+  );
+};
+
 export function MatcherApp() {
   const [useCase, setUseCase] = useState<UseCaseInput>(exampleUseCase);
   const [catalog, setCatalog] = useState<CatalogEntry[]>(demoCatalog);
@@ -172,6 +192,11 @@ export function MatcherApp() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [cameraEnabled, setCameraEnabled] = useState(false);
   const [transcript, setTranscript] = useState("");
+  const [avatarMode, setAvatarMode] = useState<AvatarMode>("standard");
+  const [mouthX, setMouthX] = useState(50);
+  const [mouthY, setMouthY] = useState(49);
+  const [mouthWidth, setMouthWidth] = useState(28);
+  const [voicesReady, setVoicesReady] = useState(false);
   const [status, setStatus] = useState(
     "Use the example, speak your use case, or upload a template image. Then compare it against imported SAP AI catalog entries.",
   );
@@ -211,6 +236,24 @@ export function MatcherApp() {
     };
   }, [cameraEnabled]);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.speechSynthesis === "undefined") {
+      return;
+    }
+
+    const loadVoices = () => {
+      window.speechSynthesis.getVoices();
+      setVoicesReady(true);
+    };
+
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null;
+    };
+  }, []);
+
   const updateField = (field: keyof UseCaseInput, value: string) => {
     setUseCase((current) => ({ ...current, [field]: value }));
   };
@@ -224,7 +267,17 @@ export function MatcherApp() {
 
     const utterance = new SpeechSynthesisUtterance(message);
     utterance.rate = 1;
-    utterance.pitch = 1;
+    utterance.pitch = avatarMode === "standard" ? 1.16 : 0.94;
+    const selectedVoice = chooseVoice(
+      window.speechSynthesis.getVoices(),
+      avatarMode === "standard" ? "female" : "male",
+    );
+
+    if (selectedVoice) {
+      utterance.voice = selectedVoice;
+      utterance.lang = selectedVoice.lang;
+    }
+
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
@@ -358,21 +411,76 @@ export function MatcherApp() {
           <div className="panel-head">
             <div>
               <p className="panel-label">Conversational front door</p>
-              <h2>Avatar concierge</h2>
+              <h2>{avatarMode === "standard" ? "Jr Advisor" : "Senior Co-Innovation Advisor"}</h2>
             </div>
-            <button className="ghost-button" onClick={() => setCameraEnabled((current) => !current)} type="button">
-              {cameraEnabled ? "Disable camera" : "Enable camera"}
-            </button>
+            <div className="chip-stack">
+              <div className="mode-toggle" aria-label="Avatar mode">
+                <button
+                  aria-pressed={avatarMode === "standard"}
+                  className={`mode-button ${avatarMode === "standard" ? "active" : ""}`}
+                  onClick={() => {
+                    setAvatarMode("standard");
+                    setStatus("Jr Advisor mode uses the blue avatar with a female voice preference.");
+                  }}
+                  type="button"
+                >
+                  Jr Advisor
+                </button>
+                <button
+                  aria-pressed={avatarMode === "portrait"}
+                  className={`mode-button ${avatarMode === "portrait" ? "active" : ""}`}
+                  onClick={() => {
+                    setAvatarMode("portrait");
+                    setStatus("Senior Co-Innovation Advisor mode uses your photo with a male voice preference.");
+                  }}
+                  type="button"
+                >
+                  Senior Co-Innovation Advisor
+                </button>
+              </div>
+              <button className="ghost-button" onClick={() => setCameraEnabled((current) => !current)} type="button">
+                {cameraEnabled ? "Disable camera" : "Enable camera"}
+              </button>
+            </div>
           </div>
 
           <div className="avatar-stage">
-            <div className={`avatar-core ${isListening ? "listening" : ""} ${isSpeaking ? "speaking" : ""}`}>
+            <div
+              className={`avatar-core ${avatarMode === "portrait" ? "portrait" : ""} ${isListening ? "listening" : ""} ${isSpeaking ? "speaking" : ""}`}
+            >
               <div className="avatar-ring" />
-              <div className="avatar-face">
-                <span />
-                <span />
-                <span />
-              </div>
+              {avatarMode === "portrait" ? (
+                <>
+                  <Image
+                    alt="Senior Co-Innovation Advisor portrait"
+                    className="avatar-photo"
+                    fill
+                    sizes="310px"
+                    src={seniorAdvisorPortrait}
+                    unoptimized
+                  />
+                  <div
+                    className="avatar-mouth"
+                    style={
+                      {
+                        left: `${mouthX}%`,
+                        top: `${mouthY}%`,
+                        width: `${mouthWidth}%`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <span className="mouth-shadow" />
+                    <span className="mouth-lip" />
+                    <span className="mouth-core" />
+                  </div>
+                </>
+              ) : (
+                <div className="avatar-face">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              )}
             </div>
             <div className="camera-frame">
               {cameraEnabled ? <video autoPlay muted playsInline ref={videoRef} /> : <p>Camera preview stays optional for the PoC.</p>}
@@ -390,11 +498,63 @@ export function MatcherApp() {
             >
               Replay avatar answer
             </button>
+            <span className="voice-indicator">
+              Voice: {avatarMode === "standard" ? "female preference" : "male preference"}
+              {voicesReady ? "" : " (loading voices)"}
+            </span>
           </div>
 
           <div className="transcript-box">
             <p className="panel-label">Voice brief</p>
             <p>{transcript || "Your spoken use-case summary will appear here."}</p>
+          </div>
+
+          <div className="avatar-tuning">
+            <div className="panel-label-row">
+              <p className="panel-label">Portrait mouth tuning</p>
+              <button
+                className="text-button"
+                onClick={() => {
+                  setAvatarMode("standard");
+                  setMouthX(50);
+                  setMouthY(49);
+                  setMouthWidth(28);
+                }}
+                type="button"
+              >
+                Reset advisor
+              </button>
+            </div>
+            <label>
+              <span>Horizontal position</span>
+              <input
+                max={70}
+                min={30}
+                onChange={(event) => setMouthX(Number(event.target.value))}
+                type="range"
+                value={mouthX}
+              />
+            </label>
+            <label>
+              <span>Vertical position</span>
+              <input
+                max={86}
+                min={24}
+                onChange={(event) => setMouthY(Number(event.target.value))}
+                type="range"
+                value={mouthY}
+              />
+            </label>
+            <label>
+              <span>Mouth width</span>
+              <input
+                max={36}
+                min={14}
+                onChange={(event) => setMouthWidth(Number(event.target.value))}
+                type="range"
+                value={mouthWidth}
+              />
+            </label>
           </div>
 
           <div className="status-box">
