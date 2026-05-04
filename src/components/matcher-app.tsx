@@ -341,7 +341,7 @@ export function MatcherApp() {
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">SAP AI matching PoC</p>
-          <h1>Ask an avatar if your customer use case already maps to SAP AI.</h1>
+          <h1>Ask the SAP Co-Innovation Advisor if your customer use case already maps to SAP AI.</h1>
           <p className="hero-text">
             This proof of concept uses voice, camera, structured business inputs, and OpenAI reasoning to decide
             whether the customer should enable an existing SAP AI capability, customize one, or build something new.
