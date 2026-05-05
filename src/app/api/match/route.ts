@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { demoCatalog } from "@/lib/demo-catalog";
 import { runHeuristicMatch } from "@/lib/matcher";
 import { extractFirstJsonObject, getOpenAIClient } from "@/lib/openai";
+import { matchWithSapSolutionAdvisor, usesDemoCatalog } from "@/lib/sap-solution-advisor";
 import type { CatalogEntry, MatchResponse, UseCaseInput } from "@/lib/types";
 
 type MatchRequest = {
@@ -19,10 +20,19 @@ export async function POST(request: Request) {
   const { useCase, catalog } = (await request.json()) as MatchRequest;
 
   const safeCatalog = sanitizeCatalog(catalog);
+  const canUseSapApi = usesDemoCatalog(safeCatalog);
   const hasSubstance = Object.values(useCase ?? {}).some((value) => value.trim().length > 0);
 
   if (!hasSubstance) {
     return NextResponse.json({ error: "Please provide a business use case first." }, { status: 400 });
+  }
+
+  if (canUseSapApi) {
+    try {
+      return NextResponse.json(await matchWithSapSolutionAdvisor(useCase));
+    } catch {
+      // Fall through to local matching if SAP is unavailable.
+    }
   }
 
   const client = getOpenAIClient();

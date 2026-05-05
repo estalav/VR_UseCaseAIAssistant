@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SAP AI Solution Matcher PoC",
+  title: "SAP Co-Innovation Advisor",
   description:
     "Voice-and-avatar proof of concept for matching customer business use cases against SAP AI catalog solutions with OpenAI.",
 };

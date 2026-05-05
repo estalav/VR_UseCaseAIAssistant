@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { extractFirstJsonObject, getOpenAIClient } from "@/lib/openai";
+import { parseFreeTextWithSap, parseImageWithSap } from "@/lib/sap-solution-advisor";
 import type { UseCaseInput } from "@/lib/types";
 
 const emptyUseCase: UseCaseInput = {
@@ -14,21 +15,42 @@ const emptyUseCase: UseCaseInput = {
 
 export async function POST(request: Request) {
   const client = getOpenAIClient();
-
-  if (client == null) {
-    return NextResponse.json(
-      {
-        error:
-          "Image extraction requires OPENAI_API_KEY. Add it locally or in Vercel to enable screenshot parsing.",
-      },
-      { status: 400 },
-    );
-  }
-
   const { imageDataUrl } = (await request.json()) as { imageDataUrl?: string };
 
   if (!imageDataUrl) {
     return NextResponse.json({ error: "Missing imageDataUrl." }, { status: 400 });
+  }
+
+  if (client == null) {
+    try {
+      const [header, encoded] = imageDataUrl.split(",", 2);
+      const mimeMatch = header.match(/data:(.*?);base64/);
+      const mimeType = mimeMatch?.[1] ?? "image/jpeg";
+      const imageBuffer = Buffer.from(encoded, "base64");
+      const imageBlob = new Blob([imageBuffer], { type: mimeType });
+      const sapImage = await parseImageWithSap(imageBlob, "use-case-image");
+      const sapFields = await parseFreeTextWithSap(sapImage.text ?? "");
+
+      return NextResponse.json({
+        useCase: {
+          ...emptyUseCase,
+          processToImprove: sapFields.extractedFields?.process ?? "",
+          improvementReason: sapFields.extractedFields?.improvement ?? "",
+          affectedRoles: sapFields.extractedFields?.affected ?? "",
+          howToImprove: sapFields.extractedFields?.howToImprove ?? "",
+          focusArea: sapFields.extractedFields?.focusArea ?? "",
+          freeformBrief: sapImage.text ?? "",
+        } satisfies UseCaseInput,
+      });
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            "Image extraction could not be completed with SAP parsing fallback. Add OPENAI_API_KEY or retry with a clearer image.",
+        },
+        { status: 400 },
+      );
+    }
   }
 
   const response = await client.responses.create({
